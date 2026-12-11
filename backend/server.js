@@ -77,6 +77,22 @@ async function ensureUsersTable() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+
+    const extraColumns = [
+      "ADD COLUMN IF NOT EXISTS address VARCHAR(255) DEFAULT ''",
+      "ADD COLUMN IF NOT EXISTS date_of_birth VARCHAR(30) DEFAULT ''",
+      'ADD COLUMN IF NOT EXISTS age INT DEFAULT NULL',
+      "ADD COLUMN IF NOT EXISTS id_mode VARCHAR(100) DEFAULT ''",
+      "ADD COLUMN IF NOT EXISTS id_type VARCHAR(100) DEFAULT ''",
+      "ADD COLUMN IF NOT EXISTS license_number VARCHAR(80) DEFAULT ''",
+      "ADD COLUMN IF NOT EXISTS restriction_code VARCHAR(80) DEFAULT ''",
+      "ADD COLUMN IF NOT EXISTS id_expiry_date VARCHAR(30) DEFAULT ''",
+      "ADD COLUMN IF NOT EXISTS verification_status VARCHAR(100) DEFAULT 'Pending'",
+    ];
+
+    for (const colDef of extraColumns) {
+      await pool.query(`ALTER TABLE users ${colDef}`).catch(() => {});
+    }
   } catch (err) {
     console.warn('Could not ensure users table yet (check DB):', err.message);
   }
@@ -101,21 +117,25 @@ async function seedMotorcyclesIfEmpty() {
   }
 }
 
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', service: 'CatarmanMoto API' });
+});
+
 // --- AUTH & USER ENDPOINTS ---
 
 app.post('/api/auth/register', async (req, res) => {
   try {
     const u = req.body;
     const id = u.id || `USR-${Math.floor(100 + Math.random() * 900)}`;
-    const fullName = u.fullName || u.full_name || 'Rider';
+    const fullName = (u.fullName || u.full_name || 'Rider').trim();
     const email = (u.email || '').trim();
-    const phone = u.phone || u.phone_number || '';
-    const address = u.address || '';
+    const phone = (u.phone || u.phone_number || '').trim();
+    const address = (u.address || '').trim();
     const dateOfBirth = u.dateOfBirth || u.date_of_birth || '';
     const age = u.age ?? null;
     const idMode = u.idMode || u.id_mode || '';
     const idType = u.idType || u.id_type || '';
-    const licenseNumber = (u.licenseNumber || u.license_number || '').toUpperCase();
+    const licenseNumber = String(u.licenseNumber || u.license_number || '').trim().toUpperCase();
     const restrictionCode = u.restrictionCode || u.restriction_code || '';
     const idExpiryDate = u.idExpiryDate || u.id_expiry_date || '';
     const verificationStatus =
@@ -187,50 +207,42 @@ app.post('/api/auth/login', async (req, res) => {
     const email = (req.body.email || '').trim();
     const password = req.body.password || '';
 
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required.' });
+    }
+
     const [rows] = await pool.query(
       'SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1',
       [email]
     );
 
-    if (rows.length > 0) {
-      const dbUser = rows[0];
-      if (dbUser.password && password && dbUser.password !== password) {
-        return res.status(401).json({ message: 'Invalid email or password.' });
-      }
-
-      return res.json({
-        token: `token-${dbUser.id}`,
-        user: {
-          id: dbUser.id,
-          fullName: dbUser.full_name,
-          email: dbUser.email,
-          phone: dbUser.phone,
-          address: dbUser.address,
-          dateOfBirth: dbUser.date_of_birth,
-          age: dbUser.age,
-          idMode: dbUser.id_mode,
-          idType: dbUser.id_type,
-          licenseNumber: dbUser.license_number,
-          restrictionCode: dbUser.restriction_code,
-          idExpiryDate: dbUser.id_expiry_date,
-          verificationStatus: dbUser.verification_status,
-          role: dbUser.role || 'customer',
-          status: dbUser.status || 'Active',
-        },
-      });
+    if (rows.length === 0) {
+      return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
-    const nameFromEmail = email.split('@')[0] || 'Customer';
-    const formattedName = nameFromEmail.charAt(0).toUpperCase() + nameFromEmail.slice(1);
+    const dbUser = rows[0];
+    if (dbUser.password && dbUser.password !== password) {
+      return res.status(401).json({ message: 'Invalid email or password.' });
+    }
 
-    res.json({
-      token: 'session-token',
+    return res.json({
+      token: `token-${dbUser.id}`,
       user: {
-        fullName: formattedName,
-        email,
-        phone: '09123456789',
-        role: 'customer',
-        status: 'Active',
+        id: dbUser.id,
+        fullName: dbUser.full_name,
+        email: dbUser.email,
+        phone: dbUser.phone,
+        address: dbUser.address,
+        dateOfBirth: dbUser.date_of_birth,
+        age: dbUser.age,
+        idMode: dbUser.id_mode,
+        idType: dbUser.id_type,
+        licenseNumber: dbUser.license_number,
+        restrictionCode: dbUser.restriction_code,
+        idExpiryDate: dbUser.id_expiry_date,
+        verificationStatus: dbUser.verification_status,
+        role: dbUser.role || 'customer',
+        status: dbUser.status || 'Active',
       },
     });
   } catch (err) {
@@ -317,12 +329,29 @@ app.patch('/api/users/:id', async (req, res) => {
 
     const fullName = u.fullName ?? u.full_name;
     const phone = u.phone ?? u.phone_number;
+    const dateOfBirth = u.dateOfBirth ?? u.date_of_birth;
+    const idMode = u.idMode ?? u.id_mode;
+    const idType = u.idType ?? u.id_type;
+    const rawLicense = u.licenseNumber ?? u.license_number;
+    const licenseNumber =
+      rawLicense !== undefined ? String(rawLicense).trim().toUpperCase() : undefined;
+    const restrictionCode = u.restrictionCode ?? u.restriction_code;
+    const idExpiryDate = u.idExpiryDate ?? u.id_expiry_date;
+    const verificationStatus = u.verificationStatus ?? u.verification_status;
 
     if (fullName !== undefined) { fields.push('full_name = ?'); values.push(fullName); }
     if (u.email !== undefined) { fields.push('email = ?'); values.push(u.email); }
     if (phone !== undefined) { fields.push('phone = ?'); values.push(phone); }
     if (u.address !== undefined) { fields.push('address = ?'); values.push(u.address); }
     if (u.password) { fields.push('password = ?'); values.push(u.password); }
+    if (dateOfBirth !== undefined) { fields.push('date_of_birth = ?'); values.push(dateOfBirth); }
+    if (u.age !== undefined) { fields.push('age = ?'); values.push(u.age); }
+    if (idMode !== undefined) { fields.push('id_mode = ?'); values.push(idMode); }
+    if (idType !== undefined) { fields.push('id_type = ?'); values.push(idType); }
+    if (licenseNumber !== undefined) { fields.push('license_number = ?'); values.push(licenseNumber); }
+    if (restrictionCode !== undefined) { fields.push('restriction_code = ?'); values.push(restrictionCode); }
+    if (idExpiryDate !== undefined) { fields.push('id_expiry_date = ?'); values.push(idExpiryDate); }
+    if (verificationStatus !== undefined) { fields.push('verification_status = ?'); values.push(verificationStatus); }
 
     if (fields.length > 0) {
       values.push(id);
