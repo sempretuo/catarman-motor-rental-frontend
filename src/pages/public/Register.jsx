@@ -78,7 +78,7 @@ export default function Register() {
     reader.readAsDataURL(file);
   };
 
-  // Smart OCR / Auto-Fill Simulation from uploaded ID
+  // ID scan check without any hardcoded/mock personal data
   const handleScanAndAutoFill = () => {
     if (!idImagePreview) {
       setErrorMessage('Please upload or capture a photo of your ID first before scanning.');
@@ -91,21 +91,17 @@ export default function Register() {
     setTimeout(() => {
       setIsScanning(false);
       setScanSuccess(true);
-
-      setFormData((prev) => ({
-        ...prev,
-        fullName: prev.fullName || 'Juan Dela Cruz',
-        dateOfBirth: prev.dateOfBirth || '2001-05-14',
-        address: prev.address || 'Brgy. Dalakit, Catarman, Northern Samar',
-        licenseNumber: prev.licenseNumber || 'H02-21-048392',
-        idExpiryDate: prev.idExpiryDate || '2029-05-14',
-      }));
-    }, 900);
+    }, 600);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+
+    if (!formData.fullName.trim()) {
+      setErrorMessage('Please enter your full name as shown on your ID.');
+      return;
+    }
 
     if (formData.password !== formData.confirmPassword) {
       setErrorMessage('Passwords do not match.');
@@ -284,7 +280,7 @@ export default function Register() {
                   1. Rider ID &amp; License Verification
                 </h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Upload/capture your ID to auto-fill details or enter your physical ID info.
+                  Upload or capture your ID and enter the details matching your card.
                 </p>
               </div>
 
@@ -351,7 +347,7 @@ export default function Register() {
                 <div className="space-y-1">
                   <p className="text-xs font-bold text-slate-800">Capture or Upload ID Photo</p>
                   <p className="text-[11px] text-slate-400">
-                    Supports phone camera capture or JPG/PNG upload for automatic OCR fill.
+                    Supports phone camera capture or JPG/PNG upload for ID verification.
                   </p>
                 </div>
 
@@ -390,13 +386,13 @@ export default function Register() {
                   <div className="text-xs">
                     {scanSuccess ? (
                       <p className="font-bold text-emerald-600">
-                        ✓ ID scanned! Rider details below were automatically populated—please verify they match your card.
+                        ✓ ID image attached. Please enter or verify your exact details from your ID card below.
                       </p>
                     ) : (
                       <p className="text-slate-500">
                         ID image attached. Click{' '}
-                        <span className="font-bold text-indigo-600">Scan &amp; Auto-Fill</span> to
-                        extract your license details automatically.
+                        <span className="font-bold text-indigo-600">Scan &amp; Auto-Fill</span>{' '}
+                        or enter your ID details directly below.
                       </p>
                     )}
                   </div>
@@ -466,7 +462,7 @@ export default function Register() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Juan Dela Cruz"
+                  placeholder="Enter your full name"
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-sm"
@@ -507,7 +503,7 @@ export default function Register() {
               <input
                 type="text"
                 required
-                placeholder="e.g. Brgy. Dalakit, Catarman, Northern Samar"
+                placeholder="Enter your current address"
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-sm"
@@ -522,7 +518,7 @@ export default function Register() {
                 <input
                   type="email"
                   required
-                  placeholder="juan@example.com"
+                  placeholder="you@example.com"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-sm"
@@ -536,7 +532,7 @@ export default function Register() {
                 <input
                   type="tel"
                   required
-                  placeholder="09123456789"
+                  placeholder="09XXXXXXXXX"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-sm"

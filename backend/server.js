@@ -6,14 +6,19 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
+const useSsl =
+  process.env.DB_SSL === 'true' ||
+  (process.env.DB_HOST && process.env.DB_HOST.includes('tidbcloud.com'));
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT) || 3308,
+  port: Number(process.env.DB_PORT) || 4000,
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '241122',
   database: process.env.DB_NAME || 'catarman_moto_db',
+  ...(useSsl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
   waitForConnections: true,
-  connectionLimit: 15,
+  connectionLimit: 10,
 });
 
 const DEFAULT_MOTORCYCLES = [
