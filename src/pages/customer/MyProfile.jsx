@@ -4,6 +4,57 @@ import CustomerSidebar from '../../components/CustomerSidebar';
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
+const calculateAge = (dob) => {
+  if (!dob) return null;
+  const birthDate = new Date(dob);
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const m = today.getMonth() - birthDate.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  return age;
+};
+
+const isIdExpired = (expiry) => {
+  if (!expiry) return false;
+  const expDate = new Date(expiry);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return expDate < today;
+};
+
+const mapProfileToState = (src, fallback = {}) => {
+  const dateOfBirth = src.dateOfBirth || src.date_of_birth || fallback.dateOfBirth || '';
+  const computedAge = src.age ?? calculateAge(dateOfBirth) ?? fallback.age ?? null;
+
+  return {
+    id: src.id ?? fallback.id ?? null,
+    fullName: src.fullName || src.full_name || fallback.fullName || '',
+    email: src.email || fallback.email || '',
+    phone: src.phone || src.phone_number || fallback.phone || '',
+    address: src.address || fallback.address || '',
+    dateOfBirth,
+    age: computedAge,
+    idMode: src.idMode || src.id_mode || fallback.idMode || 'Electronic ID (Upload / Scan)',
+    idType: src.idType || src.id_type || fallback.idType || "LTO Driver's License",
+    licenseNumber: (src.licenseNumber || src.license_number || fallback.licenseNumber || '').toUpperCase(),
+    restrictionCode:
+      src.restrictionCode || src.restriction_code || fallback.restrictionCode || 'A / A1 (Motorcycle)',
+    idExpiryDate: src.idExpiryDate || src.id_expiry_date || fallback.idExpiryDate || '',
+    idImage: src.idImage || src.id_image || fallback.idImage || '',
+    verificationStatus:
+      src.verificationStatus || src.verification_status || fallback.verificationStatus || 'Pending',
+    memberSince:
+      src.memberSince ||
+      src.member_since ||
+      (src.created_at ? String(src.created_at).split('T')[0] : null) ||
+      fallback.memberSince ||
+      'Jan 2026',
+    status: src.status || fallback.status || 'Active',
+  };
+};
+
 export default function MyProfile() {
   const [user, setUser] = useState({
     id: null,
@@ -41,57 +92,6 @@ export default function MyProfile() {
 
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-
-  const calculateAge = (dob) => {
-    if (!dob) return null;
-    const birthDate = new Date(dob);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    return age;
-  };
-
-  const isIdExpired = (expiry) => {
-    if (!expiry) return false;
-    const expDate = new Date(expiry);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return expDate < today;
-  };
-
-  const mapProfileToState = (src, fallback = {}) => {
-    const dateOfBirth = src.dateOfBirth || src.date_of_birth || fallback.dateOfBirth || '';
-    const computedAge = src.age ?? calculateAge(dateOfBirth) ?? fallback.age ?? null;
-
-    return {
-      id: src.id ?? fallback.id ?? null,
-      fullName: src.fullName || src.full_name || fallback.fullName || '',
-      email: src.email || fallback.email || '',
-      phone: src.phone || src.phone_number || fallback.phone || '',
-      address: src.address || fallback.address || '',
-      dateOfBirth,
-      age: computedAge,
-      idMode: src.idMode || src.id_mode || fallback.idMode || 'Electronic ID (Upload / Scan)',
-      idType: src.idType || src.id_type || fallback.idType || "LTO Driver's License",
-      licenseNumber: (src.licenseNumber || src.license_number || fallback.licenseNumber || '').toUpperCase(),
-      restrictionCode:
-        src.restrictionCode || src.restriction_code || fallback.restrictionCode || 'A / A1 (Motorcycle)',
-      idExpiryDate: src.idExpiryDate || src.id_expiry_date || fallback.idExpiryDate || '',
-      idImage: src.idImage || src.id_image || fallback.idImage || '',
-      verificationStatus:
-        src.verificationStatus || src.verification_status || fallback.verificationStatus || 'Pending',
-      memberSince:
-        src.memberSince ||
-        src.member_since ||
-        (src.created_at ? String(src.created_at).split('T')[0] : null) ||
-        fallback.memberSince ||
-        'Jan 2026',
-      status: src.status || fallback.status || 'Active',
-    };
-  };
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('currentUser'));
